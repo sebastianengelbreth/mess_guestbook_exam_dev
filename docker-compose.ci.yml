@@ -1,0 +1,44 @@
+---
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: pgdb
+      POSTGRES_USER: pguser
+      POSTGRES_PASSWORD: pgpassword
+    networks:
+      - ci_net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pguser -d pgdb"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  app:
+    image: test-image
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      RTE: test
+      PGHOST: db
+      PGPORT: "5432"
+      PGDATABASE: pgdb
+      PGUSER: pguser
+      PGPASSWORD: pgpassword
+    volumes:
+      - ./dbfiles:/dbfiles:ro
+    networks:
+      - ci_net
+
+  nginx:
+    image: nginx:alpine
+    depends_on:
+      - app
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    networks:
+      - ci_net
+
+networks:
+  ci_net:

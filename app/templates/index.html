@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Guestbook</title>
+</head>
+<body>
+    <h1>Guestbook</h1>
+
+    <form method="POST" action="/">
+        <label>Name: <input type="text" name="name" required></label><br>
+        <label>Message: <textarea name="message" required></textarea></label><br>
+        <button type="submit">Write in guestbook</button>
+    </form>
+
+    {% if error %}
+    <p style="color: red;">{{ error }}</p>
+    {% endif %}
+
+    <h2>Messages</h2>
+    {% for entry in entries %}
+    <div>
+        <strong>{{ entry.name }}</strong>
+        <p>{{ entry.message }}</p>
+        <button onclick="deleteEntry({{ entry.id }})">Delete</button>
+    </div>
+    {% endfor %}
+
+    <script>
+    function deleteEntry(id) {
+        fetch('/entry/' + id, { method: 'DELETE' })
+            .then(() => location.reload());
+    }
+    </script>
+</body>
+</html>
+

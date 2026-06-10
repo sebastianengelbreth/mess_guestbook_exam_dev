@@ -1,0 +1,76 @@
+---
+stages:
+  - static
+  - build
+  - deploy
+
+yamllint:
+  stage: static
+  image: python:3.12-alpine
+  before_script:
+    - pip install yamllint
+  script:
+    - yamllint .gitlab-ci.yml
+    - yamllint docker-compose.yml
+    - yamllint docker-compose.ci.yml
+
+shellcheck:
+  stage: static
+  image: koalaman/shellcheck-alpine:stable
+  script:
+    - shellcheck entrypoint.sh
+
+pip-audit:
+  stage: static
+  image: python:3.12-alpine
+  before_script:
+    - pip install --upgrade pip
+    - pip install pip-audit uv
+    - uv export --no-hashes | pip install -r /dev/stdin
+  script:
+    - pip-audit
+
+black:
+  stage: static
+  image: python:3.12-alpine
+  before_script:
+    - pip install black
+  script:
+    - black --check app/
+
+ruff:
+  stage: static
+  image: python:3.12-alpine
+  before_script:
+    - pip install ruff
+  script:
+    - ruff check app/
+
+
+build-and-test:
+  stage: build
+  image: registry.gitlab.com/henrikstroem/composer:latest
+  services:
+    - docker:dind
+  before_script:
+    - echo "${CI_REGISTRY_PASSWORD}" | docker login --password-stdin -u "${CI_REGISTRY_USER}" "${CI_REGISTRY}"
+  script:
+    - docker build --pull -t "${CI_REGISTRY_IMAGE}:latest" -t test-image .
+    - docker compose -f docker-compose.ci.yml up --abort-on-container-exit --exit-code-from app
+    - docker compose -f docker-compose.ci.yml down -v || true
+    - docker push "${CI_REGISTRY_IMAGE}:latest"
+
+
+deploy:
+  stage: deploy
+  image: alpine:latest
+  only:
+    - main
+  before_script:
+    - apk add --no-cache openssh-client
+    - mkdir -p ~/.ssh
+    - echo "$SSH_PRIVATE_KEY" > ~/.ssh/id_ed25519
+    - chmod 600 ~/.ssh/id_ed25519
+    - ssh-keyscan -H 139.162.155.141 >> ~/.ssh/known_hosts
+  script:
+    - ssh sara@139.162.155.141 "docker login -u ${CI_REGISTRY_USER} -p ${CI_REGISTRY_PASSWORD} ${CI_REGISTRY} && cd ~/mess_guestbook_exam && docker compose pull && docker compose up -d"

@@ -1,0 +1,15 @@
+*.swp
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Pytest
+.pytest_cache/
+.coverage
+coverage.cml
+
+# System
+.DS_Store
+
